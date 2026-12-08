@@ -6,10 +6,12 @@
  * the status, the JSON-RPC error code, whether a result came back, and whether
  * an Mcp-Session-Id header was set.
  *
- * One row pins a difference that is intended and accepted (round-1 fix A5):
- * a sessionless initialize sent as "application/json; charset" answers 400
- * with the switch off and opens a session with the switch on. If a later
- * change narrows or widens that difference, the row fails.
+ * One row pins the case that round-1 fix A5 accepted as a difference: a
+ * sessionless initialize sent as "application/json; charset". It used to
+ * answer 400 with the switch off and open a session with the switch on. Since
+ * body-parser 2.4.0 (content-type 2.x), express.json parses that media type,
+ * so both legs now open a session. If a later change brings the difference
+ * back, the row fails.
  */
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import http from "node:http";
@@ -126,8 +128,9 @@ const LEGACY_HEADERS = {
 };
 
 /**
- * A JSON media type with a malformed parameter: express.json skips it, while
- * the SDK's isJsonContentType accepts it (see round-1 fix A5).
+ * A JSON media type with a malformed parameter. The SDK's isJsonContentType
+ * accepts it (see round-1 fix A5). express.json skipped it before body-parser
+ * 2.4.0 and parses it since then.
  */
 const UNPARSED_JSON_TYPE = "application/json; charset";
 
@@ -434,11 +437,13 @@ const ROWS: Row[] = [
 ];
 
 /**
- * ACCEPTED DIFFERENCE (round-1 fix A5, accepted in the Round 2 decisions and
- * documented in the PR body). With the switch on, the classifier parses a
- * body that express.json skipped and sets req.body, so the legacy transport
- * sees the initialize and opens a session. With the switch off, req.body
- * stays undefined and the legacy leg answers 400.
+ * FORMER ACCEPTED DIFFERENCE (round-1 fix A5, accepted in the Round 2
+ * decisions). With the switch on, the classifier parses a body that
+ * express.json skipped and sets req.body, so the legacy transport sees the
+ * initialize and opens a session. With the switch off, req.body used to stay
+ * undefined and the legacy leg answered 400. Since body-parser 2.4.0
+ * (content-type 2.x), express.json parses this body itself, so the switch-off
+ * leg also opens a session.
  */
 async function sessionlessInitializeWithCharset(): Promise<HttpResult> {
   const res = await send(
@@ -536,10 +541,12 @@ describe("/mcp legacy parity: switch off vs switch on", () => {
     });
   });
 
-  it("ACCEPTED DIFFERENCE (A5): a sessionless initialize with application/json; charset answers 400 with the switch off and opens a session with the switch on", () => {
-    expect(observe(off.accepted)).toMatchObject({
-      status: 400,
-      hasSessionId: false,
+  it("FORMER DIFFERENCE (A5): a sessionless initialize with application/json; charset opens a session with the switch off and with the switch on", () => {
+    expect(observe(off.accepted)).toEqual({
+      status: 200,
+      errorCode: null,
+      hasResult: true,
+      hasSessionId: true,
     });
     expect(observe(on.accepted)).toEqual({
       status: 200,
