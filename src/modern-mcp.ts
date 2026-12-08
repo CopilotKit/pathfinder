@@ -205,8 +205,9 @@ export function createModernMcpRoute(deps: {
         return !isUnclaimedShapeRejection(req, req.body);
       }
       // express.json did not parse the body (a non-JSON or missing
-      // Content-Type, or a JSON one it does not accept, such as
-      // "application/json; charset"). toWebRequest reads the Node stream to
+      // Content-Type, or a JSON one it does not accept; since body-parser
+      // 2.4.0 it accepts "application/json; charset", so that example no
+      // longer lands here). toWebRequest reads the Node stream to
       // the end, so neither leg can read it again: read the text from the
       // probe once, as the SDK's toWebRequest docstring says. When the SDK
       // treats the Content-Type as JSON, both legs would read and parse that
