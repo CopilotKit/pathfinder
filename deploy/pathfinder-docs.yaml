@@ -4,11 +4,16 @@ server:
   max_sessions: 1000
   session_ttl_minutes: 30
   session_unused_ttl_minutes: 15
-  # Anthropic crawler — bypasses per-IP session limit (requires trust_proxy: true to match the forwarded IP)
+  # Anthropic crawler — bypasses per-IP session limit (requires trust_proxy to match the forwarded IP)
   allowlist: ["160.79.106.35"]
-  # Safe to enable: Railway's edge discards any client-supplied X-Forwarded-For
-  # and sets its own trusted value, so the leftmost XFF entry is the real peer.
-  trust_proxy: true
+  # One hop: Railway's edge replaces any client-supplied X-Forwarded-For with
+  # the address of the peer it accepted (seen live, Dec 2026: a forged entry
+  # never reaches us), so the last entry is the only one we trust. A hop count,
+  # not `true`: `true` takes the leftmost entry, which is the client's own
+  # claim behind any proxy that appends. Behind Cloudflare with
+  # PATHFINDER_CLOUDFLARE on, a request with the right X-Origin-Auth uses
+  # CF-Connecting-IP instead (src/cloudflare.ts).
+  trust_proxy: 1
 
 sources:
   - name: pathfinder-docs

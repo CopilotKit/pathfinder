@@ -1,5 +1,10 @@
 # @copilotkit/pathfinder
 
+## Unreleased
+
+- **Optional Cloudflare origin lock.** `PATHFINDER_CLOUDFLARE=1` answers 403 to any request without the right `X-Origin-Auth` header (the secret in `PATHFINDER_CLOUDFLARE_SECRET`, compared in constant time); `log` serves it and logs `would_block`; unset or `0` changes nothing. `GET /health` is exempt. The server refuses to start when the flag is on without the secret, or has an unknown value. With the lock on, a request that passed it uses `CF-Connecting-IP` as the client IP; otherwise that header is never read.
+- **`trust_proxy: true` now warns at startup.** It trusts every `X-Forwarded-For` hop and takes the leftmost entry, which a client can set itself unless the proxy in front replaces the header. Use a hop count or a list of proxy CIDRs. The shipped deploy configs now use `trust_proxy: 1`.
+
 ## 1.17.3
 
 ### Patch Changes

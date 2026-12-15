@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import { cloudflareClientIp } from "./cloudflare.js";
 
 /**
  * Extract the client IP for rate-limiting, tracing, and analytics purposes.
@@ -31,6 +32,12 @@ import type { Request } from "express";
  * bypass in the per-IP session limiter is only as strong as the trust
  * boundary configured here. See `pathfinder.example.yaml` next to
  * `server.trust_proxy` for the operator-facing version of this warning.
+ *
+ * Behind Cloudflare with the origin lock on (PATHFINDER_CLOUDFLARE, see
+ * `src/cloudflare.ts`): a request that carried the right X-Origin-Auth came
+ * through Cloudflare, so its CF-Connecting-IP is the client address and wins
+ * over everything below. Without the right X-Origin-Auth (or with the lock
+ * off) CF-Connecting-IP is never read.
  */
 export function clientIp(
   req: Request,
@@ -48,6 +55,8 @@ export function clientIp(
   // positive hop count, or non-empty CIDR/IP array all honor req.ip (which
   // Express resolves from the XFF chain). Falsy boolean / 0 / empty array
   // ignores XFF and trusts only the TCP peer.
+  const viaCloudflare = cloudflareClientIp(req);
+  if (viaCloudflare) return viaCloudflare;
   const honorXff =
     trustProxy === true ||
     (typeof trustProxy === "number" && trustProxy > 0) ||

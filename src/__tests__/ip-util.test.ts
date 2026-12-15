@@ -117,25 +117,27 @@ describe("clientIp", () => {
   });
 });
 
-// D4 local guard. The modern per-IP limiter is keyed on clientIp(req, true),
-// which returns the leftmost X-Forwarded-For entry Express resolves. That is
-// only correct while every shipped deploy config sets trust_proxy: true.
+// D4 local guard. The per-IP limiters are keyed on clientIp(req, trust_proxy).
+// The shipped deploy configs trust exactly one hop (Railway's edge, which
+// replaces any client-supplied X-Forwarded-For), never `true`: `true` takes
+// the leftmost entry, which is the client's own claim behind any proxy that
+// appends.
 const DEPLOY_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../deploy",
 );
 
-describe("trust_proxy: true regression guard (shipped deploy configs)", () => {
+describe("trust_proxy hop-count guard (shipped deploy configs)", () => {
   for (const name of [
     "copilotkit-docs",
     "pathfinder-docs",
     "aimock-docs",
   ] as const) {
-    it(`deploy/${name}.yaml parses through ServerConfigSchema with server.trust_proxy === true`, () => {
+    it(`deploy/${name}.yaml parses through ServerConfigSchema with server.trust_proxy === 1 (a hop count, not true)`, () => {
       const config = ServerConfigSchema.parse(
         parseYaml(readFileSync(resolve(DEPLOY_DIR, `${name}.yaml`), "utf8")),
       );
-      expect(config.server?.trust_proxy).toBe(true);
+      expect(config.server?.trust_proxy).toBe(1);
     });
   }
 
@@ -153,6 +155,26 @@ describe("trust_proxy: true regression guard (shipped deploy configs)", () => {
         headers: { "X-Forwarded-For": "198.51.100.1, 10.0.0.1" },
       });
       expect(((await res.json()) as { ip: string }).ip).toBe("198.51.100.1");
+    } finally {
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+  it("under a real Express app with trust proxy 1, a forged leftmost XFF entry is ignored: clientIp returns the entry the proxy added", async () => {
+    const app = express();
+    app.set("trust proxy", 1);
+    app.get("/ip", (req, res) => {
+      res.json({ ip: clientIp(req, 1) });
+    });
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise<void>((r) => server.once("listening", () => r()));
+    try {
+      const { port } = server.address() as AddressInfo;
+      // The client forged 160.79.106.35 (an allowlisted IP); the proxy in
+      // front appended the real peer 198.51.100.50.
+      const res = await fetch(`http://127.0.0.1:${port}/ip`, {
+        headers: { "X-Forwarded-For": "160.79.106.35, 198.51.100.50" },
+      });
+      expect(((await res.json()) as { ip: string }).ip).toBe("198.51.100.50");
     } finally {
       await new Promise<void>((r) => server.close(() => r()));
     }

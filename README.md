@@ -127,6 +127,15 @@ generated ephemerally with a warning):
 `DATABASE_URL` and `OPENAI_API_KEY` are required whenever search/knowledge/
 collect tools or semantic bash grep are configured.
 
+**Behind Cloudflare (optional origin lock)** — set per service:
+
+| Variable                       | Values                         | Purpose                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATHFINDER_CLOUDFLARE`        | unset or `0` (off), `log`, `1` | `1`: answer 403 to any request without the right `X-Origin-Auth` header (set by a Cloudflare request header transform rule). `log`: serve it and log `would_block`. `GET /health` is always exempt. |
+| `PATHFINDER_CLOUDFLARE_SECRET` | `openssl rand -hex 32`         | The `X-Origin-Auth` value Cloudflare sends, compared in constant time. Required when the flag is `1` or `log`: the server refuses to start without it.                                              |
+
+With the lock on, a request that carries the right `X-Origin-Auth` uses `CF-Connecting-IP` as the client IP (rate limits, allowlist, logs). Without it, `CF-Connecting-IP` is never read. The check runs once per request, so SSE and streamable-HTTP streams are checked at connect.
+
 ## Switching from Mintlify?
 
 Step-by-step migration guide: **[Migrate from Mintlify](https://pathfinder.copilotkit.dev/migrate-from-mintlify)**
