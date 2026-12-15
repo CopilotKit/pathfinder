@@ -93,6 +93,12 @@ import {
   JSONRPC_CAPACITY_CODE,
 } from "./rate-limit-response.js";
 import { clientIp } from "./ip-util.js";
+import {
+  checkOrigin,
+  cloudflareLock,
+  isOriginExempt,
+  type CloudflareLock,
+} from "./cloudflare.js";
 import ipaddr from "ipaddr.js";
 import {
   protectedResourceHandler,
@@ -167,6 +173,31 @@ export interface StartedServer {
 }
 
 const app = express();
+
+// The origin lock (PATHFINDER_CLOUDFLARE, src/cloudflare.ts). Resolved in
+// startServer(); null (off) until then and whenever the flag is unset or 0.
+let originLock: CloudflareLock | null = null;
+
+// Registered first, before CORS, the parsers and every route: a request that
+// did not come through Cloudflare is refused before anything reads it. It
+// runs once per HTTP request, so a long-lived stream (GET /sse, GET /mcp) is
+// checked once, at connect, and then streams untouched. GET /health is exempt:
+// the host's health check reaches the server directly.
+app.use((req, res, next) => {
+  const lock = originLock;
+  if (!lock || isOriginExempt(req.method, req.path)) return next();
+  const origin = checkOrigin(req, lock);
+  if (origin.ok) return next();
+  const ua = req.headers["user-agent"];
+  console.warn(
+    `[cloudflare] origin refused mode=${lock.mode} would_block=true reason=${origin.reason} method=${safeLogToken(req.method)} path=${safeLogToken(req.path.slice(0, 200))} ip=${safeLogToken(clientIp(req, isTrustingProxy()))} ua=${safeLogToken(typeof ua === "string" ? ua.slice(0, 200) : "-")}`,
+  );
+  if (lock.mode === "log") return next();
+  // Close the connection when the body was not read: it must not be taken
+  // for the next request on a kept-alive socket.
+  if (!req.complete) res.setHeader("Connection", "close");
+  res.status(403).type("text/plain").send("forbidden\n");
+});
 app.use(
   cors({
     origin: "*",
@@ -4687,6 +4718,15 @@ async function startServerInner(
     process.env.PATHFINDER_CONFIG = options.configPath;
   }
 
+  // The origin lock: on (1 or log) without its secret, or an unknown value,
+  // stops startup here, before anything listens.
+  originLock = cloudflareLock(process.env);
+  console.log(
+    originLock
+      ? `[startup] cloudflare origin lock: ${originLock.mode} (X-Origin-Auth required on all but GET /health; CF-Connecting-IP is the client IP when it passes)`
+      : "[startup] cloudflare origin lock: off",
+  );
+
   const cfg = getConfig();
   const serverCfg = getServerConfig();
 
@@ -4732,6 +4772,14 @@ async function startServerInner(
     console.log(
       `[startup] trust_proxy=${rendered} — honoring X-Forwarded-For (reverse proxy must strip/rewrite this header)`,
     );
+    if (trustProxy === true) {
+      // `true` trusts every hop and takes the LEFTMOST X-Forwarded-For entry:
+      // the client's own claim, unless the proxy in front replaces the
+      // header. A hop count trusts only the entries our own proxies added.
+      console.warn(
+        "[startup] trust_proxy=true trusts every X-Forwarded-For hop: a client can choose its own IP unless the proxy in front replaces the header. Set a hop count (e.g. trust_proxy: 1 for one proxy) or a list of the proxies' CIDRs",
+      );
+    }
     if (cfg.nodeEnv === "development") {
       // Dev bypass and trust_proxy=true is an unsupported combination:
       // isLocalhostReq fails closed so the dev bypass is effectively
