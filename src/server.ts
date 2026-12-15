@@ -1842,7 +1842,8 @@ async function classifyEra(
       return "answered";
     }
     console.error(
-      `[mcp] era classification failed [${clientIp(req, isTrustingProxy())}]:`,
+      "[mcp] era classification failed [%s]:",
+      clientIp(req, isTrustingProxy()),
       err,
     );
     if (!res.headersSent) {
@@ -3777,7 +3778,8 @@ export function registerAnalyticsRoutes(
         res.json(summary);
       } catch (err) {
         console.error(
-          `[analytics] Summary query failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Summary query failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch analytics summary" });
@@ -3813,7 +3815,8 @@ export function registerAnalyticsRoutes(
         res.json(queries);
       } catch (err) {
         console.error(
-          `[analytics] Top queries failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} limit=${limitParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Top queries failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} limit=${limitParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch top queries" });
@@ -3849,7 +3852,8 @@ export function registerAnalyticsRoutes(
         res.json(queries);
       } catch (err) {
         console.error(
-          `[analytics] Empty queries failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} limit=${limitParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Empty queries failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} limit=${limitParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch empty queries" });
@@ -3876,7 +3880,8 @@ export function registerAnalyticsRoutes(
         res.json(groups);
       } catch (err) {
         console.error(
-          `[analytics] Blocked queries failed (days=${daysParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Blocked queries failed (days=${daysParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch blocked queries" });
@@ -3909,7 +3914,8 @@ export function registerAnalyticsRoutes(
         res.json(rows);
       } catch (err) {
         console.error(
-          `[analytics] Relay exclusions failed (days=${daysParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Relay exclusions failed (days=${daysParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch relay exclusions" });
@@ -3936,7 +3942,8 @@ export function registerAnalyticsRoutes(
         res.json(counts);
       } catch (err) {
         console.error(
-          `[analytics] Tool counts failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Tool counts failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch tool counts" });
@@ -3970,7 +3977,8 @@ export function registerAnalyticsRoutes(
         res.json(breakdown);
       } catch (err) {
         console.error(
-          `[analytics] Tool breakdown failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=${clientIp(req, trustProxy)}):`,
+          `[analytics] Tool breakdown failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=%s):`,
+          clientIp(req, trustProxy),
           err,
         );
         res.status(500).json({ error: "Failed to fetch tool breakdown" });
