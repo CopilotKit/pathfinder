@@ -3778,7 +3778,9 @@ export function registerAnalyticsRoutes(
         res.json(summary);
       } catch (err) {
         console.error(
-          `[analytics] Summary query failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=%s):`,
+          "[analytics] Summary query failed (filter=%s days=%s ip=%s):",
+          JSON.stringify(parsed.filter),
+          daysParsed.value,
           clientIp(req, trustProxy),
           err,
         );
@@ -3815,7 +3817,10 @@ export function registerAnalyticsRoutes(
         res.json(queries);
       } catch (err) {
         console.error(
-          `[analytics] Top queries failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} limit=${limitParsed.value} ip=%s):`,
+          "[analytics] Top queries failed (filter=%s days=%s limit=%s ip=%s):",
+          JSON.stringify(parsed.filter),
+          daysParsed.value,
+          limitParsed.value,
           clientIp(req, trustProxy),
           err,
         );
@@ -3852,7 +3857,10 @@ export function registerAnalyticsRoutes(
         res.json(queries);
       } catch (err) {
         console.error(
-          `[analytics] Empty queries failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} limit=${limitParsed.value} ip=%s):`,
+          "[analytics] Empty queries failed (filter=%s days=%s limit=%s ip=%s):",
+          JSON.stringify(parsed.filter),
+          daysParsed.value,
+          limitParsed.value,
           clientIp(req, trustProxy),
           err,
         );
@@ -3880,7 +3888,8 @@ export function registerAnalyticsRoutes(
         res.json(groups);
       } catch (err) {
         console.error(
-          `[analytics] Blocked queries failed (days=${daysParsed.value} ip=%s):`,
+          "[analytics] Blocked queries failed (days=%s ip=%s):",
+          daysParsed.value,
           clientIp(req, trustProxy),
           err,
         );
@@ -3914,7 +3923,8 @@ export function registerAnalyticsRoutes(
         res.json(rows);
       } catch (err) {
         console.error(
-          `[analytics] Relay exclusions failed (days=${daysParsed.value} ip=%s):`,
+          "[analytics] Relay exclusions failed (days=%s ip=%s):",
+          daysParsed.value,
           clientIp(req, trustProxy),
           err,
         );
@@ -3942,7 +3952,9 @@ export function registerAnalyticsRoutes(
         res.json(counts);
       } catch (err) {
         console.error(
-          `[analytics] Tool counts failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=%s):`,
+          "[analytics] Tool counts failed (filter=%s days=%s ip=%s):",
+          JSON.stringify(parsed.filter),
+          daysParsed.value,
           clientIp(req, trustProxy),
           err,
         );
@@ -3977,7 +3989,9 @@ export function registerAnalyticsRoutes(
         res.json(breakdown);
       } catch (err) {
         console.error(
-          `[analytics] Tool breakdown failed (filter=${JSON.stringify(parsed.filter)} days=${daysParsed.value} ip=%s):`,
+          "[analytics] Tool breakdown failed (filter=%s days=%s ip=%s):",
+          JSON.stringify(parsed.filter),
+          daysParsed.value,
           clientIp(req, trustProxy),
           err,
         );
