@@ -6,14 +6,16 @@ server:
   session_unused_ttl_minutes: 15
   # Anthropic crawler — bypasses per-IP session limit (requires trust_proxy to match the forwarded IP)
   allowlist: ["160.79.106.35"]
-  # One hop: Railway's edge replaces any client-supplied X-Forwarded-For with
-  # the address of the peer it accepted (seen live, Dec 2026: a forged entry
-  # never reaches us), so the last entry is the only one we trust. A hop count,
-  # not `true`: `true` takes the leftmost entry, which is the client's own
-  # claim behind any proxy that appends. Behind Cloudflare with
+  # Two hops. Railway (DNS-only host) drops any client-supplied
+  # X-Forwarded-For and delivers `<client>, <railway edge>` (measured Dec 2026:
+  # a forged entry never reaches us; trust_proxy 1 resolved every client to a
+  # 152.233.x edge address). So the second entry from the right is the client.
+  # A hop count, not `true`: `true` takes the leftmost entry, which is the
+  # client's own claim behind any proxy that appends. Behind Cloudflare with
   # PATHFINDER_CLOUDFLARE on, a request with the right X-Origin-Auth uses
-  # CF-Connecting-IP instead (src/cloudflare.ts).
-  trust_proxy: 1
+  # CF-Connecting-IP instead (src/cloudflare.ts). Pinned by
+  # src/__tests__/ip-util.test.ts.
+  trust_proxy: 2
 
 sources:
   - name: docs
