@@ -118,28 +118,74 @@ describe("clientIp", () => {
 });
 
 // D4 local guard. The per-IP limiters are keyed on clientIp(req, trust_proxy).
-// The shipped deploy configs trust exactly one hop (Railway's edge, which
-// replaces any client-supplied X-Forwarded-For), never `true`: `true` takes
-// the leftmost entry, which is the client's own claim behind any proxy that
+// The shipped deploy configs use a hop count, never `true`: `true` takes the
+// leftmost entry, which is the client's own claim behind any proxy that
 // appends.
+//
+// Railway, DNS-only host (measured Dec 15 2026 on mcp.pathfinder.copilotkit.dev):
+// the edge drops a client-supplied X-Forwarded-For and the app receives
+// `<client>, <railway edge>` (the edge is in 152.233.0.0/17). trust_proxy 1
+// resolved every client to the edge address; 2 resolves the client.
+// copilotkit-docs sits behind Cloudflare and gets its client IP from
+// CF-Connecting-IP through the origin lock (src/cloudflare.ts), so it keeps 1.
 const DEPLOY_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../deploy",
 );
 
+// The chain Railway delivers for a DNS-only host: client, then the edge.
+const RAILWAY_CHAIN = "75.172.71.26, 152.233.76.10";
+
+async function resolveIp(trust: number | boolean, xff: string) {
+  const app = express();
+  app.set("trust proxy", trust);
+  app.get("/ip", (req, res) => {
+    res.json({ ip: clientIp(req, trust) });
+  });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((r) => server.once("listening", () => r()));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/ip`, {
+      headers: { "X-Forwarded-For": xff },
+    });
+    return ((await res.json()) as { ip: string }).ip;
+  } finally {
+    await new Promise<void>((r) => server.close(() => r()));
+  }
+}
+
 describe("trust_proxy hop-count guard (shipped deploy configs)", () => {
-  for (const name of [
-    "copilotkit-docs",
-    "pathfinder-docs",
-    "aimock-docs",
+  for (const [name, hops] of [
+    ["copilotkit-docs", 1],
+    ["pathfinder-docs", 2],
+    ["aimock-docs", 2],
   ] as const) {
-    it(`deploy/${name}.yaml parses through ServerConfigSchema with server.trust_proxy === 1 (a hop count, not true)`, () => {
+    it(`deploy/${name}.yaml parses through ServerConfigSchema with server.trust_proxy === ${hops} (a hop count, not true)`, () => {
       const config = ServerConfigSchema.parse(
         parseYaml(readFileSync(resolve(DEPLOY_DIR, `${name}.yaml`), "utf8")),
       );
-      expect(config.server?.trust_proxy).toBe(1);
+      expect(config.server?.trust_proxy).toBe(hops);
     });
   }
+
+  for (const name of ["pathfinder-docs", "aimock-docs"] as const) {
+    it(`deploy/${name}.yaml: on Railway's chain the configured hop count resolves the client, not the edge`, async () => {
+      const config = ServerConfigSchema.parse(
+        parseYaml(readFileSync(resolve(DEPLOY_DIR, `${name}.yaml`), "utf8")),
+      );
+      const trust = config.server?.trust_proxy as number;
+      expect(await resolveIp(trust, RAILWAY_CHAIN)).toBe("75.172.71.26");
+      // A client-forged leftmost entry is ignored.
+      expect(await resolveIp(trust, `203.0.113.7, ${RAILWAY_CHAIN}`)).toBe(
+        "75.172.71.26",
+      );
+    });
+  }
+
+  it("trust proxy 1 on Railway's chain resolves the edge address (the #201 regression)", async () => {
+    expect(await resolveIp(1, RAILWAY_CHAIN)).toBe("152.233.76.10");
+  });
 
   it("under a real Express app with trust proxy true, clientIp returns the leftmost XFF entry", async () => {
     const app = express();
