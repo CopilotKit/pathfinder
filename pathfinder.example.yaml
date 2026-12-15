@@ -69,8 +69,10 @@ server:
   #
   # Accepted values:
   #   false             — ignore X-Forwarded-For (hardened default)
-  #   true              — trust every hop (only safe when the platform
-  #                       strips client-supplied X-Forwarded-For)
+  #   true              — trust every hop and take the leftmost entry: a
+  #                       client can choose its own IP unless the platform
+  #                       replaces X-Forwarded-For. Warns at startup; prefer
+  #                       a hop count
   #   <integer>         — trust N hops (e.g. 1 for single-proxy Railway)
   #   [<cidr>, ...]     — allowlist of trusted proxy CIDRs
   trust_proxy: false
